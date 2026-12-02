@@ -17,6 +17,9 @@
  */
 import { apply, inject } from '../lib/index.js'
 
+// 合并后 apply() 还会挂载鲸鱼娘浮窗；测试里关掉，避免弹真实窗口。
+process.env.DSH_FOOT_CARD_TEST = '1'
+
 let checks = 0
 let failures = 0
 const check = (ok, label, detail) => {

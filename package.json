@@ -1,9 +1,9 @@
 {
   "name": "dsh-workbuddy-foot-card",
-  "displayName": "金额与积分插件",
-  "displayNameEn": "Money & Credits Card",
-  "description": "DSH 侧栏底部「今日消耗 / 剩余」速览卡：DeepSeek 按金额（¥）、WorkBuddy 按积分分开计量，两行手风琴折叠，橙灯标出当前正在消耗哪一个。只读、零依赖、不消耗额度。",
-  "version": "1.0.1",
+  "displayName": "金额积分卡 + 桌面鲸鱼娘",
+  "displayNameEn": "Money & Credits Card + Desktop Whale Pet",
+  "description": "合并插件包：①侧栏底部「今日消耗 / 剩余」速览卡（DeepSeek 按金额、Magpie 网关按 tokens 计量，橙灯标当前通道）；②桌面鲸鱼娘浮窗（透明置顶，气泡显示 AI 回复与提问可点选）。只读、零外部依赖。",
+  "version": "1.1.0",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

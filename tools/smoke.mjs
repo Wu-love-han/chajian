@@ -296,6 +296,7 @@ const DEEPSEEK_OVERVIEW = {
       providers: [
         { provider: 'deepseek', totals: { inputTokens: 10000, outputTokens: 2000, cacheReadTokens: 500, cacheWriteTokens: 100, reasoningTokens: 0, calls: 5, cost: 0.1 } },
         { provider: 'zenmux', totals: { inputTokens: 2000, outputTokens: 1000, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0, calls: 2, cost: 0.0234 } },
+        { provider: 'dsh-magpie-connect', totals: { inputTokens: 4000, outputTokens: 1000, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0, calls: 3, cost: 0 } },
       ],
     },
     days: [],
@@ -334,6 +335,11 @@ function makeFetch(options) {
       if (options.usageMissing === true) return { ok: false, status: 404, json: async () => ({}) }
       if (options.usageError === true) return { ok: false, status: 500, json: async () => ({}) }
       return { ok: true, status: 200, json: async () => options.overview ?? DEEPSEEK_OVERVIEW }
+    }
+    if (url === '/api/magpie-models') {
+      if (options.magpieMissing === true) return { ok: false, status: 404, json: async () => ({}) }
+      const count = options.magpieCount ?? 12
+      return { ok: true, status: 200, json: async () => ({ count, models: Array.from({ length: count }, (_, i) => ({ id: 'magpie-model-' + i })) }) }
     }
     if (url === '/plugins/dsh-workbuddy-connect/status') {
       if (options.cnSignedOut === true) return { ok: true, status: 200, json: async () => ({ status: 'signed-out', reason: 'no credential' }) }
@@ -438,36 +444,26 @@ check(base.container !== undefined, 'apply 后卡片容器出现')
 check(base.container.parentNode === base.dom.foot, '挂在侧栏 footArea 里')
 check(base.dom.foot.children.indexOf(base.container) < base.dom.foot.children.indexOf(base.dom.settings), '位于设置行上方（与用量卡同区）')
 check(base.fetchImpl.calls.some((url) => url === '/api/dsh-usage/overview'), '读了 DeepSeek 用量总览')
-check(base.fetchImpl.calls.filter((url) => url.indexOf('/plugins/dsh-workbuddy-connect') === 0).length === 2, '同时读国内版与国际版')
+check(base.fetchImpl.calls.filter((url) => url === '/api/magpie-models').length === 1, '读取 Magpie 模型目录（/api/magpie-models）')
 
-console.log('# 两行：DeepSeek 金额 / WorkBuddy 积分（单位必须标清）')
+console.log('# 三行：DeepSeek 金额 / Magpie 网关 tokens / 智谱 金额')
 const dsRow = rowParts(base.container, 0)
 const wbRow = rowParts(base.container, 1)
 check(dsRow.name === 'DeepSeek', '第一行是 DeepSeek', String(dsRow.name))
-check(wbRow.name === 'WorkBuddy', '第二行是 WorkBuddy', String(wbRow.name))
+check(wbRow.name === 'Magpie 网关', '第二行是 Magpie 网关', String(wbRow.name))
 check(dsRow.unit.includes('金额'), 'DeepSeek 行标注（金额）', String(dsRow.unit))
-check(wbRow.unit.includes('积分'), 'WorkBuddy 行标注（积分）', String(wbRow.unit))
+check(wbRow.unit.includes('tokens'), 'Magpie 行标注（tokens）', String(wbRow.unit))
 check(dsRow.today.includes('¥') && dsRow.today.includes('0.10'), 'DeepSeek 今日消费是 ¥ 金额（只算自家官方渠道）', String(dsRow.today))
 check(dsRow.remain.includes('¥9.99'), 'DeepSeek 余额带货币符号', String(dsRow.remain))
-check(wbRow.today.includes('今日'), 'WorkBuddy 行有今日统计位', String(wbRow.today))
-check(wbRow.remain.includes('2,100') && wbRow.remain.includes('积分'), 'WorkBuddy 剩余积分', String(wbRow.remain))
-check(dsRow.today.indexOf('积分') === -1, 'DeepSeek 行不会把金额写成积分')
+check(wbRow.today.includes('5,000'), 'Magpie 今日 tokens 来自 usage（4k+1k=5,000）', String(wbRow.today))
+check(wbRow.remain.includes('12') && wbRow.remain.includes('模型'), 'Magpie 行显示可用模型数（12 个模型）', String(wbRow.remain))
+check(dsRow.today.indexOf('tokens') === -1, 'DeepSeek 行不会把金额写成 tokens')
 
-console.log('# WorkBuddy 今日消耗 = 采样到的余额下降')
-const spendCase = await mountCard({ seed: { 'dsh-workbuddy-foot-card.ledger.v1': JSON.stringify({ day: localDay(), spend: 0, last: 2145 }) } })
-const spendRow = rowParts(spendCase.container, 1)
-check(spendRow.today.includes('45'), '余额从 2145 掉到 2100 -> 今日 45 积分', String(spendRow.today))
-const savedLedger = JSON.parse(spendCase.storage.getItem('dsh-workbuddy-foot-card.ledger.v1'))
-check(savedLedger.cn.spend === 45 && savedLedger.cn.last === 2100, '台账按变体记下消耗与最新余额', JSON.stringify(savedLedger))
-// 充值不计数
-const topupCase = await mountCard({ seed: { 'dsh-workbuddy-foot-card.ledger.v1': JSON.stringify({ day: localDay(), spend: 12, last: 1000 }) } })
-const topupRow = rowParts(topupCase.container, 1)
-check(topupRow.today.includes('12'), '余额上涨（充值）不计入今日消耗', String(topupRow.today))
-// 跨日重置
-const yesterday = localDay(-1)
-const newDayCase = await mountCard({ seed: { 'dsh-workbuddy-foot-card.ledger.v1': JSON.stringify({ day: yesterday, spend: 999, last: 5000 }) } })
-const newDayRow = rowParts(newDayCase.container, 1)
-check(newDayRow.today.includes('0') && !newDayRow.today.includes('999'), '跨天后今日消耗从 0 重新算', String(newDayRow.today))
+console.log('# Magpie 网关：模型目录缺失时降级不崩')
+const noMagpie = await mountCard({ magpieMissing: true })
+const noMagpieRow = rowParts(noMagpie.container, 1)
+check(noMagpieRow.remain.includes('失败') || noMagpieRow.remain.includes('未就绪'), '模型目录 404 -> 如实降级', String(noMagpieRow.remain))
+check(queryAll(noMagpie.container, '.wbf-row').length === 3, '模型目录缺失时三行仍在（不崩）')
 
 console.log('# 手风琴：只展开点中的那一行')
 check(base.storage.getItem('dsh-workbuddy-foot-card.row') === null, '默认两行都不展开（最省空间）')
@@ -489,7 +485,7 @@ check(queryAll(base.container, '.wbf-detail').length === 1, '只挂一个明细�
 check(queryAll(base.container, '[data-dsh-detail="workbuddy"]').length === 1, '明细区属于 WorkBuddy')
 check(queryAll(base.container, '[data-dsh-detail="deepseek"]').length === 0, 'DeepSeek 行保持一行高')
 const wbDetail = detailText(base.container)
-check(wbDetail.includes('今日消耗') && wbDetail.includes('积分'), 'WorkBuddy 明细有「今日消耗」且写积分', wbDetail.slice(0, 120))
+check(wbDetail.includes('可用模型') && wbDetail.includes('12'), 'Magpie 明细有可用模型数（12 个）', wbDetail.slice(0, 160))
 check(usageCollapsed === true, '我展开时把用量卡收起（互斥，不叠高）')
 // 切到第一行（DeepSeek）：手风琴，同时只有一个明细
 queryAll(base.container, '.wbf-rowmain')[0].click()
@@ -522,52 +518,42 @@ console.log('# 单独计量 + 今日合计')
   check(dsDetail.includes('今日金额合计') && dsDetail.includes('0.12'), '明细里给出今日金额合计（全部消耗）')
 }
 {
-  // 两版 WorkBuddy 各自计量：国内 2200->2100（花 100），国际 800->780（花 20）
-  const day = localDay()
-  const twoVariants = await mountCard({
-    aiCredits: { total: 780, accounts: [{ remain: 780 }] },
-    seed: {
-      'dsh-workbuddy-foot-card.ledger.v1': JSON.stringify({ day, cn: { spend: 0, last: 2200 }, ai: { spend: 0, last: 800 } }),
-    },
-  })
-  const wbRowTwo = rowParts(twoVariants.container, 1)
-  check(wbRowTwo.today.includes('120'), 'WorkBuddy 行显示两版合计消耗（100+20=120）', String(wbRowTwo.today))
-  check(wbRowTwo.remain.includes('2,880'), '两版余额相加（2100+780）', String(wbRowTwo.remain))
-  queryAll(twoVariants.container, '.wbf-rowmain')[1].click()
-  await sleep(0)
-  const wbDetail = detailText(twoVariants.container)
-  check(wbDetail.includes('国内版') && wbDetail.includes('国际版'), '明细里两版都在', wbDetail.slice(0, 80))
-  check(wbDetail.includes('100'), '国内版单独计量 100 积分')
-  check(wbDetail.includes('20'), '国际版单独计量 20 积分')
-  check(wbDetail.includes('今日合计') || wbDetail.includes('WorkBuddy 今日'), '有今日消耗行')
-}
-{
-  // 今日合计行：DeepSeek ¥ + WorkBuddy 积分 都在
-  const totals = await mountCard({ aiCredits: { total: 780, accounts: [{ remain: 780 }] } })
+  // 今日合计行：DeepSeek ¥ + Magpie tokens 都在（不跨单位相加）
+  const totals = await mountCard({})
   const totalEl = queryAll(totals.container, '[data-dsh-total]')[0]
   check(totalEl !== undefined, '有「今日合计」行')
   const totalText = totalEl === undefined ? '' : [queryAll(totalEl, '.wbf-total-label')[0]?.textContent, queryAll(totalEl, '.wbf-total-value')[0]?.textContent].join(' ')
   check(totalText.includes('今日合计'), '标签写着今日合计', totalText)
   check(totalText.includes('¥0.10'), '合计里有 DeepSeek 金额', totalText)
-  check(totalText.includes('积分'), '合计里有 WorkBuddy 积分（标明单位，不跨单位相加）', totalText)
+  check(totalText.includes('tokens'), '合计里有 Magpie tokens（标明单位，不跨单位相加）', totalText)
 }
 {
-  // 单位不同不能相加：只有金额没有积分时，合计只写金额
-  const onlyDs = await mountCard({ cnSignedOut: true })
+  // 没有 magpie 消耗时合计只写金额
+  const onlyDsOverview = {
+    ...DEEPSEEK_OVERVIEW,
+    usage: {
+      today: {
+        ...DEEPSEEK_OVERVIEW.usage.today,
+        providers: [{ provider: 'deepseek', totals: { inputTokens: 10000, outputTokens: 2000, cacheReadTokens: 500, cacheWriteTokens: 100, reasoningTokens: 0, calls: 5, cost: 0.1 } }],
+      },
+      days: [],
+    },
+  }
+  const onlyDs = await mountCard({ overview: onlyDsOverview })
   const totalEl = queryAll(onlyDs.container, '[data-dsh-total]')[0]
   const totalText = totalEl === undefined ? '' : [queryAll(totalEl, '.wbf-total-label')[0]?.textContent, queryAll(totalEl, '.wbf-total-value')[0]?.textContent].join(' ')
-  check(totalText.includes('¥0.10') && !totalText.includes('积分'), 'WorkBuddy 未登录时合计只列金额', totalText)
+  check(totalText.includes('¥0.10') && !totalText.includes('tokens'), '没有 magpie 消耗时合计只列金额', totalText)
 }
 
 console.log('# 橙灯：默认跟随「当前正在消耗哪一个」')
 const dsRows = queryAll(base.container, '.wbf-row')
 check(queryAll(dsRows[0], '.wbf-dot.warm').length === 1, 'DeepSeek 是当前 provider -> 它前面是橙灯')
 check(queryAll(dsRows[1], '.wbf-dot.warm').length === 0, 'WorkBuddy 不是橙灯')
-check(queryAll(dsRows[1], '.wbf-dot.on').length === 1, 'WorkBuddy 是绿灯（已登录但不是当前在用）')
+check(queryAll(dsRows[1], '.wbf-dot.on').length === 1, 'Magpie 是绿灯（在线但不是当前在用）')
 check(queryAll(dsRows[0], '.wbf-tag').length === 1 && queryAll(dsRows[0], '.wbf-tag')[0].textContent.includes('已选中'), '橙灯那一行有「已选中」标签', queryAll(dsRows[0], '.wbf-tag')[0].textContent)
 check(rowParts(base.container, 0).unit.includes('金额'), '橙灯行的单位标注仍在（金额）', String(rowParts(base.container, 0).unit))
-check(rowParts(base.container, 1).unit.includes('积分'), '另一行的单位标注也在（积分）', String(rowParts(base.container, 1).unit))
-const wbActive = await mountCard({ overview: { ...DEEPSEEK_OVERVIEW, current: { provider: 'workbuddy', model: 'glm-5.3', source: 'live' } } })
+check(rowParts(base.container, 1).unit.includes('tokens'), '另一行的单位标注也在（tokens）', String(rowParts(base.container, 1).unit))
+const wbActive = await mountCard({ overview: { ...DEEPSEEK_OVERVIEW, current: { provider: 'dsh-magpie-connect', model: 'workbuddy/deepseek-v4.1-flash', source: 'live' } } })
 const wbRows = queryAll(wbActive.container, '.wbf-row')
 check(queryAll(wbRows[1], '.wbf-dot.warm').length === 1, '切成 WorkBuddy 后橙灯换到它那行')
 check(queryAll(wbRows[0], '.wbf-dot.warm').length === 0, 'DeepSeek 不再是橙灯')
@@ -693,17 +679,13 @@ console.log('# 缺失与失败降级')
 const noUsage = await mountCard({ usageMissing: true })
 const noUsageRow = rowParts(noUsage.container, 0)
 check(noUsageRow.remain.includes('未安装'), '用量插件没装 -> DeepSeek 行显示未安装', String(noUsageRow.remain))
-check(rowParts(noUsage.container, 1).remain.includes('2,100'), '另一行不受影响照常显示积分', String(rowParts(noUsage.container, 1).remain))
+check(rowParts(noUsage.container, 1).remain.includes('模型'), '另一行不受影响照常显示模型数', String(rowParts(noUsage.container, 1).remain))
 const usageBroken = await mountCard({ usageError: true })
 check(rowParts(usageBroken.container, 0).remain.includes('读取失败'), '用量接口失败 -> 显示读取失败', String(rowParts(usageBroken.container, 0).remain))
-const signedOut = await mountCard({ cnSignedOut: true })
-const signedOutRow = rowParts(signedOut.container, 1)
-check(signedOutRow.remain.includes('未登录'), 'WorkBuddy 未登录时如实显示', String(signedOutRow.remain))
-check(signedOutRow.today.includes('—'), '未登录时今日消耗显示 —', String(signedOutRow.today))
-const unlimited = await mountCard({ cnCredits: { total: 0, accounts: [{ remain: 0, unlimited: true }], unlimited: true } })
-check(rowParts(unlimited.container, 1).remain.includes('不限'), '企业不限额度显示「不限」', String(rowParts(unlimited.container, 1).remain))
-const objectCredits = await mountCard({ cnCredits: { total: 2100, accounts: [{ remain: 2100 }] } })
-check(rowParts(objectCredits.container, 1).remain.includes('2,100'), '对象形状 { total } 不再被误读成 0', String(rowParts(objectCredits.container, 1).remain))
+const magpieDown = await mountCard({ magpieMissing: true })
+const magpieDownRow = rowParts(magpieDown.container, 1)
+check(magpieDownRow.remain.includes('失败') || magpieDownRow.remain.includes('未就绪'), '模型目录失败时如实降级', String(magpieDownRow.remain))
+check(queryAll(magpieDown.container, '.wbf-row').length === 3, '降级时三行仍在（不崩）')
 
 console.log('# 卡片区高度控制：默认矮 + 可拖（工作区拿大头）')
 {

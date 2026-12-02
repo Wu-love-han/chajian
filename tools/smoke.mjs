@@ -553,7 +553,7 @@ check(queryAll(dsRows[1], '.wbf-dot.on').length === 1, 'Magpie 是绿灯（在�
 check(queryAll(dsRows[0], '.wbf-tag').length === 1 && queryAll(dsRows[0], '.wbf-tag')[0].textContent.includes('已选中'), '橙灯那一行有「已选中」标签', queryAll(dsRows[0], '.wbf-tag')[0].textContent)
 check(rowParts(base.container, 0).unit.includes('金额'), '橙灯行的单位标注仍在（金额）', String(rowParts(base.container, 0).unit))
 check(rowParts(base.container, 1).unit.includes('tokens'), '另一行的单位标注也在（tokens）', String(rowParts(base.container, 1).unit))
-const wbActive = await mountCard({ overview: { ...DEEPSEEK_OVERVIEW, current: { provider: 'dsh-magpie-connect', model: 'workbuddy/deepseek-v4.1-flash', source: 'live' } } })
+const wbActive = await mountCard({ overview: { ...DEEPSEEK_OVERVIEW, current: { provider: 'magpie', model: 'auto/deepseek-v4.1-flash', source: 'live' } } })
 const wbRows = queryAll(wbActive.container, '.wbf-row')
 check(queryAll(wbRows[1], '.wbf-dot.warm').length === 1, '切成 WorkBuddy 后橙灯换到它那行')
 check(queryAll(wbRows[0], '.wbf-dot.warm').length === 0, 'DeepSeek 不再是橙灯')

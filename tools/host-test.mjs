@@ -158,8 +158,8 @@ console.log('# 宿主半区：默认模型切换路由')
   check(typeof got.json?.targets?.deepseek === 'object' && typeof got.json?.targets?.workbuddy === 'object' && typeof got.json?.targets?.zhipu === 'object', 'GET 带出三套目标')
   check(got.json?.targets?.deepseek?.provider === 'deepseek-official', 'deepseek 目标是官方 API Key 通道', JSON.stringify(got.json?.targets?.deepseek))
   check(got.json?.targets?.deepseek?.model === 'deepseek-flash', 'deepseek 目标是 deepseek-flash', JSON.stringify(got.json?.targets?.deepseek))
-  check(got.json?.targets?.workbuddy?.provider === 'dsh-magpie-connect', 'workbuddy 目标是 magpie 通道', JSON.stringify(got.json?.targets?.workbuddy))
-  check(got.json?.targets?.workbuddy?.model === 'workbuddy/deepseek-v4.1-flash', 'workbuddy 目标是 workbuddy/deepseek-v4.1-flash', JSON.stringify(got.json?.targets?.workbuddy))
+  check(got.json?.targets?.workbuddy?.provider === 'magpie', 'workbuddy 目标是 magpie 通道', JSON.stringify(got.json?.targets?.workbuddy))
+  check(got.json?.targets?.workbuddy?.model === 'auto/deepseek-v4.1-flash', 'workbuddy 目标是 auto/deepseek-v4.1-flash', JSON.stringify(got.json?.targets?.workbuddy))
   check(got.json?.targets?.zhipu?.provider === 'zhipu', 'zhipu 目标是智谱开放平台', JSON.stringify(got.json?.targets?.zhipu))
   check(got.json?.targets?.zhipu?.model === 'glm-5.3-flash', 'zhipu 目标是 glm-5.3-flash', JSON.stringify(got.json?.targets?.zhipu))
 }
@@ -177,8 +177,8 @@ console.log('# 宿主半区：默认模型切换路由')
   const wb = await request(host, 'POST', { body: JSON.stringify({ row: 'workbuddy' }) })
   check(wb.status === 200 && wb.json?.ok === true, 'POST workbuddy 成功', String(wb.status))
   check(host.saved.length === 2, 'saveSelection 累计两次', String(host.saved.length))
-  check(host.saved[1]?.provider === 'dsh-magpie-connect', '第二次写 magpie provider', JSON.stringify(host.saved[1]))
-  check(host.saved[1]?.model === 'workbuddy/deepseek-v4.1-flash', '第二次写 workbuddy/deepseek-v4.1-flash', JSON.stringify(host.saved[1]))
+  check(host.saved[1]?.provider === 'magpie', '第二次写 magpie provider', JSON.stringify(host.saved[1]))
+  check(host.saved[1]?.model === 'auto/deepseek-v4.1-flash', '第二次写 auto/deepseek-v4.1-flash', JSON.stringify(host.saved[1]))
 }
 
 // 5. rejections
